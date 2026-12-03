@@ -1,0 +1,2708 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guia Mundial de Pontos Turísticos e Hotéis</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --ocean: #cbe8f6;
+      --ocean-border: #bae6fd;
+      --ocean-label: #0369a1;
+      --country-base: #e2e8f0;
+      --country-stroke: #ffffff;
+      --country-hover-stroke: #0f172a;
+      --map-label-stroke: rgba(255, 255, 255, 0.94);
+      --danger: #dc2626;
+      --success: #16a34a;
+      --login-bg: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 55%, #dbeafe 100%);
+      --tag-bg: #e0f2fe;
+      --tag-text: #0369a1;
+      --hotel-bg: #fef3c7;
+      --hotel-text: #92400e;
+      --wonder-bg: #fef9c3;
+      --wonder-text: #854d0e;
+      --zoom-btn-bg: rgba(255, 255, 255, 0.95);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #1e293b;
+      --surface-alt: #334155;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --border: #334155;
+      --ocean: #0c233a;
+      --ocean-border: #1e3a5f;
+      --ocean-label: #38bdf8;
+      --country-base: #334155;
+      --country-stroke: #1e293b;
+      --country-hover-stroke: #f8fafc;
+      --map-label-stroke: rgba(15, 23, 42, 0.92);
+      --login-bg: linear-gradient(135deg, #090d16 0%, #0f172a 55%, #172554 100%);
+      --tag-bg: rgba(56, 189, 248, 0.16);
+      --tag-text: #7dd3fc;
+      --hotel-bg: rgba(245, 158, 11, 0.2);
+      --hotel-text: #fcd34d;
+      --wonder-bg: rgba(234, 179, 8, 0.22);
+      --wonder-text: #fde047;
+      --zoom-btn-bg: rgba(30, 41, 59, 0.95);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    /* Botão de alternância de tema */
+    .theme-toggle-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.38rem 0.78rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.15s ease;
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .login-theme-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 30;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    /* ================= TELA DE LOGIN ================= */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 1rem;
+      background: var(--login-bg);
+    }
+
+    .login-screen.hidden {
+      display: none;
+    }
+
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 410px;
+      padding: 2rem 1.75rem;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.15);
+    }
+
+    .login-logo {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .login-logo span {
+      font-size: 2.4rem;
+      display: inline-block;
+      margin-bottom: 0.4rem;
+    }
+
+    .login-logo h1 {
+      font-size: 1.4rem;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+
+    .login-logo p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .login-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      padding: 0.25rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+
+    .login-tab {
+      border: none;
+      background: transparent;
+      padding: 0.5rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .login-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: var(--text);
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .form-group input:focus {
+      border-color: var(--primary);
+    }
+
+    .password-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrapper input {
+      padding-right: 2.8rem;
+    }
+
+    .toggle-pass-btn {
+      position: absolute;
+      right: 0.65rem;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .login-feedback {
+      font-size: 0.84rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .login-feedback.error {
+      display: block;
+      background: rgba(220, 38, 38, 0.12);
+      color: #f87171;
+      border: 1px solid rgba(220, 38, 38, 0.35);
+    }
+
+    .login-feedback.success {
+      display: block;
+      background: rgba(22, 163, 74, 0.12);
+      color: #4ade80;
+      border: 1px solid rgba(22, 163, 74, 0.35);
+    }
+
+    .btn-login-submit {
+      width: 100%;
+      padding: 0.78rem;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    [data-theme="dark"] .btn-login-submit {
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .btn-login-submit:hover {
+      background: var(--primary-hover);
+    }
+
+    .demo-hint {
+      margin-top: 1.15rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .demo-fill-btn {
+      margin-top: 0.45rem;
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      border: none;
+      padding: 0.38rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .demo-fill-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    /* ================= APLICAÇÃO PRINCIPAL ================= */
+    .app-shell.hidden {
+      display: none;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 1rem;
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .header-titles {
+      text-align: left;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      margin-bottom: 0.2rem;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 0.4rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.86rem;
+    }
+
+    .logout-btn {
+      background: rgba(220, 38, 38, 0.15);
+      color: #ef4444;
+      border: none;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .logout-btn:hover {
+      background: rgba(220, 38, 38, 0.25);
+    }
+
+    /* ================= BOTÃO FLUTUANTE DE DOAÇÃO (LADO ESQUERDO) ================= */
+    .donate-side-btn {
+      position: fixed;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 0.75rem 1.05rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(5, 150, 105, 0.32);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .donate-side-btn:hover {
+      transform: translateY(-50%) scale(1.04);
+      box-shadow: 0 14px 28px rgba(5, 150, 105, 0.42);
+    }
+
+    @media (max-width: 1280px) {
+      .donate-side-btn {
+        top: auto;
+        bottom: 18px;
+        left: 18px;
+        transform: none;
+      }
+
+      .donate-side-btn:hover {
+        transform: translateY(-2px);
+      }
+    }
+
+    .donate-modal-box {
+      max-width: 440px;
+      padding: 1.5rem;
+    }
+
+    .donate-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+      margin: 0.85rem 0 1rem;
+    }
+
+    .donate-preset-btn {
+      padding: 0.55rem 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .donate-preset-btn:hover,
+    .donate-preset-btn.active {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+    }
+
+    .donate-input-row {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+      margin-top: 0.35rem;
+    }
+
+    .donate-input-row:focus-within {
+      border-color: #10b981;
+    }
+
+    .donate-currency {
+      padding: 0.7rem 0.85rem;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 700;
+      border-right: 1px solid var(--border);
+    }
+
+    .donate-input-row input {
+      border: none;
+      padding: 0.7rem 0.85rem;
+      font-size: 1rem;
+      font-weight: 600;
+      width: 100%;
+      background: transparent;
+      color: var(--text);
+      outline: none;
+    }
+
+    .btn-donate-confirm {
+      width: 100%;
+      margin-top: 1rem;
+      padding: 0.78rem;
+      background: #059669;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-donate-confirm:hover {
+      background: #047857;
+    }
+
+    .donate-result {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.95rem;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+
+    .donate-result.visible {
+      display: block;
+    }
+
+    .pix-copy-row {
+      display: flex;
+      gap: 0.45rem;
+      margin-top: 0.6rem;
+    }
+
+    .pix-copy-row input {
+      flex: 1;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 0.8rem;
+    }
+
+    .pix-copy-btn {
+      background: #059669;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pix-copy-btn:hover {
+      background: #047857;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    /* Seção do Mapa-Múndi */
+    .map-wrapper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-bottom: 1.75rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    .map-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .map-title {
+      font-size: 1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .selected-country-tag {
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .world-map-box {
+      width: 100%;
+      background: var(--ocean);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--ocean-border);
+      position: relative;
+      min-height: 340px;
+    }
+
+    .world-map-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      max-height: 500px;
+      cursor: grab;
+    }
+
+    .world-map-svg:active {
+      cursor: grabbing;
+    }
+
+    .country-base {
+      fill: var(--country-base);
+      stroke: var(--country-stroke);
+      stroke-width: 0.45;
+      stroke-linejoin: round;
+    }
+
+    .country-shape {
+      cursor: pointer;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+      stroke: var(--country-stroke);
+      stroke-width: 0.75;
+      stroke-linejoin: round;
+    }
+
+    .country-shape:hover {
+      filter: brightness(1.08);
+      stroke: var(--country-hover-stroke);
+      stroke-width: 1.2;
+    }
+
+    .country-shape.dimmed {
+      opacity: 0.35;
+    }
+
+    .country-shape.selected {
+      opacity: 1;
+      stroke: var(--country-hover-stroke);
+      stroke-width: 1.5;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+    }
+
+    .map-label {
+      font-size: 6.5px;
+      font-weight: 800;
+      fill: var(--text);
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: central;
+      paint-order: stroke;
+      stroke: var(--map-label-stroke);
+      stroke-width: 2px;
+      stroke-linejoin: round;
+    }
+
+    .map-label.sa-small {
+      font-size: 3.8px;
+      stroke-width: 1.3px;
+    }
+
+    .ocean-label {
+      font-size: 10px;
+      font-weight: 600;
+      fill: var(--ocean-label);
+      opacity: 0.6;
+      letter-spacing: 1px;
+      pointer-events: none;
+      text-anchor: middle;
+    }
+
+    .map-zoom-controls {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      z-index: 10;
+    }
+
+    .zoom-btn {
+      background: var(--zoom-btn-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .zoom-btn:hover {
+      background: var(--surface-alt);
+    }
+
+    .map-tooltip {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 0.3rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .map-tooltip.visible {
+      opacity: 1;
+    }
+
+    .pills-group-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-top: 0.85rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .map-quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+    }
+
+    .country-pill {
+      padding: 0.32rem 0.68rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.79rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .country-pill:hover {
+      border-color: var(--primary);
+    }
+
+    .country-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    [data-theme="dark"] .country-pill.active {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    /* Controles de Busca e Categoria */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .search-input {
+      flex: 1 1 260px;
+      padding: 0.7rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .filter-btn {
+      padding: 0.55rem 0.95rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    [data-theme="dark"] .filter-btn.active {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.16);
+    }
+
+    .card img {
+      width: 100%;
+      height: 185px;
+      object-fit: cover;
+      background: var(--surface-alt);
+    }
+
+    .card-body {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .card-badges {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+    }
+
+    .badge {
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+    }
+
+    .badge.hotel {
+      background: var(--hotel-bg);
+      color: var(--hotel-text);
+    }
+
+    .badge.wonder {
+      background: var(--wonder-bg);
+      color: var(--wonder-text);
+    }
+
+    .badge-country {
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .location {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .card p.desc {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      flex: 1;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 0.75rem;
+      gap: 0.5rem;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 3rem 1rem;
+      grid-column: 1 / -1;
+    }
+
+    /* Modal de detalhes */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 560px;
+      width: 100%;
+      overflow: hidden;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal img {
+      width: 100%;
+      height: 240px;
+      object-fit: cover;
+    }
+
+    .modal-content {
+      padding: 1.25rem 1.5rem 1.5rem;
+    }
+
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .close-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    .meta-list {
+      margin: 1rem 0;
+      padding: 0.85rem 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: grid;
+      gap: 0.4rem;
+    }
+
+    .btn-primary {
+      display: inline-block;
+      margin-top: 0.5rem;
+      background: var(--primary);
+      color: #fff;
+      text-decoration: none;
+      padding: 0.65rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    [data-theme="dark"] .btn-primary {
+      color: #0f172a;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Botão de Modo Escuro na Tela de Login -->
+  <button type="button" class="theme-toggle-btn login-theme-btn" id="loginThemeBtn" aria-label="Alternar modo escuro">
+    🌙 Modo escuro
+  </button>
+
+  <!-- ================= TELA DE LOGIN ================= -->
+  <section class="login-screen" id="loginScreen" aria-label="Tela de login">
+    <div class="login-card">
+      <div class="login-logo">
+        <span>🌍</span>
+        <h1>Guia Mundial de Viagens</h1>
+        <p>Entre com seu usuário e senha para explorar destinos e hotéis</p>
+      </div>
+
+      <div class="login-tabs">
+        <button type="button" class="login-tab active" id="tabLogin">Entrar</button>
+        <button type="button" class="login-tab" id="tabRegister">Criar conta</button>
+      </div>
+
+      <form id="authForm" novalidate>
+        <div class="form-group">
+          <label for="usernameInput">Nome de usuário</label>
+          <input
+            type="text"
+            id="usernameInput"
+            placeholder="Digite seu nome de usuário"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="passwordInput">Senha</label>
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="passwordInput"
+              placeholder="Digite sua senha"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" class="toggle-pass-btn" id="togglePassBtn">Ver</button>
+          </div>
+        </div>
+
+        <div class="login-feedback" id="loginFeedback"></div>
+
+        <button type="submit" class="btn-login-submit" id="authSubmitBtn">Entrar no Guia</button>
+      </form>
+
+      <div class="demo-hint">
+        <div>Acesso rápido de demonstração: <strong>admin</strong> / <strong>1234</strong></div>
+        <button type="button" class="demo-fill-btn" id="demoFillBtn">Preencher acesso demo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= APLICAÇÃO DO GUIA ================= -->
+  <div class="app-shell hidden" id="appShell">
+
+    <!-- Botão de doação no lado esquerdo fora do mapa -->
+    <button
+      type="button"
+      class="donate-side-btn"
+      id="donateSideBtn"
+      aria-label="Fazer uma doação de qualquer valor"
+    >
+      <span>💚</span>
+      <span>Doar qualquer valor</span>
+    </button>
+
+    <header>
+      <div class="header-inner">
+        <div class="header-titles">
+          <h1>Descubra Pontos Turísticos e Hotéis pelo Mundo</h1>
+          <p>Clique em um país no mapa geográfico real, filtre por categoria ou hotéis e veja detalhes</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="theme-toggle-btn" id="appThemeBtn" aria-label="Alternar modo escuro">
+            🌙 Modo escuro
+          </button>
+          <div class="user-bar">
+            <span>👤 <strong id="loggedUserName">Viajante</strong></span>
+            <button type="button" class="logout-btn" id="logoutBtn">Sair</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="map-wrapper" aria-label="Mapa-múndi interativo">
+        <div class="map-header">
+          <div class="map-title">
+            <span>🌍 Selecione um país no mapa:</span>
+            <span class="selected-country-tag" id="selectedCountryTag">Todos os países</span>
+          </div>
+          <button class="country-pill active" data-country="Todos">Mostrar todos (72 países)</button>
+        </div>
+
+        <div class="world-map-box">
+          <div class="map-tooltip" id="mapTooltip"></div>
+
+          <svg id="worldMapSvg" class="world-map-svg" viewBox="0 0 960 500" role="img" aria-label="Mapa-múndi com formatos reais e bandeiras">
+            <defs id="flagDefs"></defs>
+            <g id="mapZoomLayer">
+              <text x="125" y="295" class="ocean-label">PACIFIC OCEAN</text>
+              <text x="385" y="215" class="ocean-label">ATLANTIC OCEAN</text>
+              <text x="645" y="365" class="ocean-label">INDIAN OCEAN</text>
+              <text x="895" y="255" class="ocean-label">PACIFIC OCEAN</text>
+              <text x="760" y="35" class="ocean-label">ARCTIC OCEAN</text>
+
+              <g id="countriesLayer"></g>
+              <g id="labelsLayer"></g>
+            </g>
+          </svg>
+
+          <div class="map-zoom-controls">
+            <button type="button" class="zoom-btn" id="focusNorthAmericaBtn">🌎 América do Norte</button>
+            <button type="button" class="zoom-btn" id="focusSouthAmericaBtn">🌎 América do Sul</button>
+            <button type="button" class="zoom-btn" id="focusEuropeBtn">🌍 Europa</button>
+            <button type="button" class="zoom-btn" id="focusAfricaBtn">🌍 África</button>
+            <button type="button" class="zoom-btn" id="zoomInBtn" aria-label="Aumentar zoom">+</button>
+            <button type="button" class="zoom-btn" id="zoomOutBtn" aria-label="Diminuir zoom">−</button>
+            <button type="button" class="zoom-btn" id="zoomResetBtn">Resetar</button>
+          </div>
+        </div>
+
+        <div class="pills-group-title">América do Norte (3 países)</div>
+        <div class="map-quick-pills" id="northAmericaPills">
+          <button class="country-pill" data-country="EUA">🇺🇸 EUA</button>
+          <button class="country-pill" data-country="Canadá">🇨🇦 Canadá</button>
+          <button class="country-pill" data-country="México">🇲🇽 México</button>
+        </div>
+
+        <div class="pills-group-title">América do Sul (12 países)</div>
+        <div class="map-quick-pills" id="southAmericaPills">
+          <button class="country-pill" data-country="Brasil">🇧🇷 Brasil</button>
+          <button class="country-pill" data-country="Argentina">🇦🇷 Argentina</button>
+          <button class="country-pill" data-country="Chile">🇨🇱 Chile</button>
+          <button class="country-pill" data-country="Uruguai">🇺🇾 Uruguai</button>
+          <button class="country-pill" data-country="Paraguai">🇵🇾 Paraguai</button>
+          <button class="country-pill" data-country="Bolívia">🇧🇴 Bolívia</button>
+          <button class="country-pill" data-country="Peru">🇵🇪 Peru</button>
+          <button class="country-pill" data-country="Equador">🇪🇨 Equador</button>
+          <button class="country-pill" data-country="Colômbia">🇨🇴 Colômbia</button>
+          <button class="country-pill" data-country="Venezuela">🇻🇪 Venezuela</button>
+          <button class="country-pill" data-country="Guiana">🇬🇾 Guiana</button>
+          <button class="country-pill" data-country="Suriname">🇸🇷 Suriname</button>
+        </div>
+
+        <div class="pills-group-title">Europa (44 países)</div>
+        <div class="map-quick-pills" id="europePills">
+          <button class="country-pill" data-country="Albânia">🇦🇱 Albânia</button>
+          <button class="country-pill" data-country="Alemanha">🇩🇪 Alemanha</button>
+          <button class="country-pill" data-country="Andorra">🇦🇩 Andorra</button>
+          <button class="country-pill" data-country="Áustria">🇦🇹 Áustria</button>
+          <button class="country-pill" data-country="Bélgica">🇧🇪 Bélgica</button>
+          <button class="country-pill" data-country="Bielorrússia">🇧🇾 Bielorrússia</button>
+          <button class="country-pill" data-country="Bósnia e Herzegovina">🇧🇦 Bósnia e Herzegovina</button>
+          <button class="country-pill" data-country="Bulgária">🇧🇬 Bulgária</button>
+          <button class="country-pill" data-country="Chéquia">🇨🇿 Chéquia</button>
+          <button class="country-pill" data-country="Croácia">🇭🇷 Croácia</button>
+          <button class="country-pill" data-country="Dinamarca">🇩🇰 Dinamarca</button>
+          <button class="country-pill" data-country="Eslováquia">🇸🇰 Eslováquia</button>
+          <button class="country-pill" data-country="Eslovênia">🇸🇮 Eslovênia</button>
+          <button class="country-pill" data-country="Espanha">🇪🇸 Espanha</button>
+          <button class="country-pill" data-country="Estônia">🇪🇪 Estônia</button>
+          <button class="country-pill" data-country="Finlândia">🇫🇮 Finlândia</button>
+          <button class="country-pill" data-country="França">🇫🇷 França</button>
+          <button class="country-pill" data-country="Grécia">🇬🇷 Grécia</button>
+          <button class="country-pill" data-country="Hungria">🇭🇺 Hungria</button>
+          <button class="country-pill" data-country="Irlanda">🇮🇪 Irlanda</button>
+          <button class="country-pill" data-country="Islândia">🇮🇸 Islândia</button>
+          <button class="country-pill" data-country="Itália">🇮🇹 Itália</button>
+          <button class="country-pill" data-country="Letônia">🇱🇻 Letônia</button>
+          <button class="country-pill" data-country="Liechtenstein">🇱🇮 Liechtenstein</button>
+          <button class="country-pill" data-country="Lituânia">🇱🇹 Lituânia</button>
+          <button class="country-pill" data-country="Luxemburgo">🇱🇺 Luxemburgo</button>
+          <button class="country-pill" data-country="Macedônia do Norte">🇲🇰 Macedônia do Norte</button>
+          <button class="country-pill" data-country="Malta">🇲🇹 Malta</button>
+          <button class="country-pill" data-country="Moldávia">🇲🇩 Moldávia</button>
+          <button class="country-pill" data-country="Mônaco">🇲🇨 Mônaco</button>
+          <button class="country-pill" data-country="Montenegro">🇲🇪 Montenegro</button>
+          <button class="country-pill" data-country="Noruega">🇳🇴 Noruega</button>
+          <button class="country-pill" data-country="Países Baixos">🇳🇱 Países Baixos</button>
+          <button class="country-pill" data-country="Polônia">🇵🇱 Polônia</button>
+          <button class="country-pill" data-country="Portugal">🇵🇹 Portugal</button>
+          <button class="country-pill" data-country="Reino Unido">🇬🇧 Reino Unido</button>
+          <button class="country-pill" data-country="Romênia">🇷🇴 Romênia</button>
+          <button class="country-pill" data-country="Rússia">🇷🇺 Rússia</button>
+          <button class="country-pill" data-country="San Marino">🇸🇲 San Marino</button>
+          <button class="country-pill" data-country="Sérvia">🇷🇸 Sérvia</button>
+          <button class="country-pill" data-country="Suécia">🇸🇪 Suécia</button>
+          <button class="country-pill" data-country="Suíça">🇨🇭 Suíça</button>
+          <button class="country-pill" data-country="Ucrânia">🇺🇦 Ucrânia</button>
+          <button class="country-pill" data-country="Vaticano">🇻🇦 Vaticano</button>
+        </div>
+
+        <div class="pills-group-title">África (9 países)</div>
+        <div class="map-quick-pills" id="africaPills">
+          <button class="country-pill" data-country="África do Sul">🇿🇦 África do Sul</button>
+          <button class="country-pill" data-country="Egito">🇪🇬 Egito</button>
+          <button class="country-pill" data-country="Etiópia">🇪🇹 Etiópia</button>
+          <button class="country-pill" data-country="Madagascar">🇲🇬 Madagascar</button>
+          <button class="country-pill" data-country="Marrocos">🇲🇦 Marrocos</button>
+          <button class="country-pill" data-country="Namíbia">🇳🇦 Namíbia</button>
+          <button class="country-pill" data-country="Nigéria">🇳🇬 Nigéria</button>
+          <button class="country-pill" data-country="Quênia">🇰🇪 Quênia</button>
+          <button class="country-pill" data-country="Tanzânia">🇹🇿 Tanzânia</button>
+        </div>
+
+        <div class="pills-group-title">Ásia e Oceania</div>
+        <div class="map-quick-pills" id="worldPills">
+          <button class="country-pill active" data-country="Todos">🌐 Todos</button>
+          <button class="country-pill" data-country="Jordânia">🇯🇴 Jordânia</button>
+          <button class="country-pill" data-country="Índia">🇮🇳 Índia</button>
+          <button class="country-pill" data-country="China">🇨🇳 China</button>
+          <button class="country-pill" data-country="Austrália">🇦🇺 Austrália</button>
+        </div>
+      </section>
+
+      <section class="controls">
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="Buscar por nome, cidade, país, hotel ou descrição..."
+        />
+        <div class="filters" id="filters">
+          <button class="filter-btn active" data-category="Todos">Todos</button>
+          <button class="filter-btn" data-category="7 Maravilhas">🏛️ 7 Maravilhas</button>
+          <button class="filter-btn" data-category="Hotéis">🏨 Hotéis</button>
+          <button class="filter-btn" data-category="Natureza">Natureza</button>
+          <button class="filter-btn" data-category="Cultura">Cultura</button>
+          <button class="filter-btn" data-category="Gastronomia">Gastronomia</button>
+        </div>
+      </section>
+
+      <section class="grid" id="placesGrid"></section>
+    </main>
+  </div>
+
+  <!-- Modal de detalhes do ponto turístico / hotel -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true">
+      <img id="modalImg" src="" alt="" />
+      <div class="modal-content">
+        <div class="modal-top">
+          <div>
+            <div class="card-badges" id="modalBadges">
+              <span class="badge" id="modalCategory"></span>
+            </div>
+            <h2 id="modalTitle"></h2>
+          </div>
+          <button class="close-btn" id="closeModal" aria-label="Fechar">✕</button>
+        </div>
+        <p id="modalDesc"></p>
+        <div class="meta-list">
+          <div><strong>Localização:</strong> <span id="modalLocation"></span></div>
+          <div><strong>Horário / Check-in:</strong> <span id="modalHours"></span></div>
+          <div><strong>Entrada / Diária:</strong> <span id="modalPrice"></span></div>
+        </div>
+        <a id="modalMapLink" class="btn-primary" href="#" target="_blank" rel="noopener">
+          Ver no mapa
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Doação de Qualquer Valor -->
+  <div class="modal-backdrop" id="donateBackdrop" aria-hidden="true">
+    <div class="modal donate-modal-box" role="dialog" aria-modal="true" aria-labelledby="donateModalTitle">
+      <div class="modal-top">
+        <div>
+          <span class="badge" style="background:rgba(16, 185, 129, 0.16);color:#10b981;">Apoie o Guia Mundial</span>
+          <h2 id="donateModalTitle" style="margin-top:0.35rem;">Doação de Qualquer Valor</h2>
+        </div>
+        <button class="close-btn" id="closeDonateModal" aria-label="Fechar">✕</button>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);">
+        Sua contribuição ajuda a manter o guia atualizado com novos países, pontos turísticos e hotéis.
+      </p>
+
+      <div class="donate-presets">
+        <button type="button" class="donate-preset-btn" data-amount="5">R$ 5</button>
+        <button type="button" class="donate-preset-btn active" data-amount="15">R$ 15</button>
+        <button type="button" class="donate-preset-btn" data-amount="30">R$ 30</button>
+        <button type="button" class="donate-preset-btn" data-amount="50">R$ 50</button>
+      </div>
+
+      <form id="donateForm">
+        <div class="form-group">
+          <label for="donateAmountInput">Valor da doação (R$)</label>
+          <div class="donate-input-row">
+            <span class="donate-currency">R$</span>
+            <input
+              type="number"
+              id="donateAmountInput"
+              min="1"
+              step="0.01"
+              value="15.00"
+              placeholder="Digite qualquer valor"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="donateMessageInput">Mensagem (opcional)</label>
+          <input
+            type="text"
+            id="donateMessageInput"
+            placeholder="Ex.: Parabéns pelo projeto!"
+          />
+        </div>
+
+        <button type="submit" class="btn-donate-confirm">Confirmar Doação</button>
+      </form>
+
+      <div class="donate-result" id="donateResult">
+        <div id="donateResultText"></div>
+        <div class="pix-copy-row">
+          <input type="text" id="pixKeyField" readonly value="doacoes@guiamundial.com.br" />
+          <button type="button" class="pix-copy-btn" id="copyPixBtn">Copiar PIX</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================= CONTROLE DE MODO ESCURO =================
+    const STORAGE_THEME_KEY = "guia_mundial_theme";
+    const themeToggleButtons = [
+      document.getElementById("loginThemeBtn"),
+      document.getElementById("appThemeBtn")
+    ];
+
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+      themeToggleButtons.forEach((btn) => {
+        if (btn) {
+          btn.textContent = isDark ? "☀️ Modo claro" : "🌙 Modo escuro";
+        }
+      });
+      try {
+        localStorage.setItem(STORAGE_THEME_KEY, isDark ? "dark" : "light");
+      } catch {
+        // Ignora caso localStorage esteja indisponível
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    themeToggleButtons.forEach((btn) => {
+      btn?.addEventListener("click", toggleTheme);
+    });
+
+    (function initTheme() {
+      let savedTheme = null;
+      try {
+        savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
+      } catch {}
+      if (savedTheme) {
+        applyTheme(savedTheme);
+      } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        applyTheme("dark");
+      }
+    })();
+
+    // ================= SISTEMA DE AUTENTICAÇÃO =================
+    const STORAGE_USERS_KEY = "guia_mundial_users";
+    const SESSION_USER_KEY = "guia_mundial_logged_user";
+
+    let authMode = "login";
+    let mapInitialized = false;
+
+    const loginScreen = document.getElementById("loginScreen");
+    const appShell = document.getElementById("appShell");
+    const authForm = document.getElementById("authForm");
+    const usernameInput = document.getElementById("usernameInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const loginFeedback = document.getElementById("loginFeedback");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const loggedUserName = document.getElementById("loggedUserName");
+
+    function getStoredUsers() {
+      const defaults = { admin: "1234" };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || "{}");
+        return { ...defaults, ...saved };
+      } catch {
+        return defaults;
+      }
+    }
+
+    function saveNewUser(username, password) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || "{}");
+        saved[username] = password;
+        localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(saved));
+      } catch {
+        // Ignora erro caso localStorage esteja bloqueado
+      }
+    }
+
+    function showFeedback(message, type) {
+      loginFeedback.textContent = message;
+      loginFeedback.className = `login-feedback ${type}`;
+    }
+
+    function clearFeedback() {
+      loginFeedback.textContent = "";
+      loginFeedback.className = "login-feedback";
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      clearFeedback();
+      tabLogin.classList.toggle("active", mode === "login");
+      tabRegister.classList.toggle("active", mode === "register");
+      authSubmitBtn.textContent = mode === "login" ? "Entrar no Guia" : "Cadastrar e Entrar";
+      passwordInput.setAttribute("autocomplete", mode === "login" ? "current-password" : "new-password");
+    }
+
+    tabLogin.addEventListener("click", () => switchAuthMode("login"));
+    tabRegister.addEventListener("click", () => switchAuthMode("register"));
+
+    document.getElementById("togglePassBtn").addEventListener("click", (e) => {
+      const isPass = passwordInput.type === "password";
+      passwordInput.type = isPass ? "text" : "password";
+      e.target.textContent = isPass ? "Ocultar" : "Ver";
+    });
+
+    document.getElementById("demoFillBtn").addEventListener("click", () => {
+      switchAuthMode("login");
+      usernameInput.value = "admin";
+      passwordInput.value = "1234";
+      clearFeedback();
+    });
+
+    function enterApp(username) {
+      sessionStorage.setItem(SESSION_USER_KEY, username);
+      loggedUserName.textContent = username;
+      loginScreen.classList.add("hidden");
+      appShell.classList.remove("hidden");
+
+      renderPlaces();
+      if (!mapInitialized) {
+        mapInitialized = true;
+        initWorldMap();
+      }
+    }
+
+    authForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+
+      if (username.length < 3) {
+        showFeedback("O nome de usuário deve ter pelo menos 3 caracteres.", "error");
+        return;
+      }
+
+      if (password.length < 4) {
+        showFeedback("A senha deve ter pelo menos 4 caracteres.", "error");
+        return;
+      }
+
+      const users = getStoredUsers();
+
+      if (authMode === "register") {
+        if (users[username]) {
+          showFeedback("Este nome de usuário já existe. Escolha outro ou faça login.", "error");
+          return;
+        }
+        saveNewUser(username, password);
+        enterApp(username);
+        return;
+      }
+
+      if (!users[username] || users[username] !== password) {
+        showFeedback("Nome de usuário ou senha incorretos.", "error");
+        return;
+      }
+
+      enterApp(username);
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      sessionStorage.removeItem(SESSION_USER_KEY);
+      passwordInput.value = "";
+      clearFeedback();
+      appShell.classList.add("hidden");
+      loginScreen.classList.remove("hidden");
+    });
+
+    // ================= MODAL DE DOAÇÃO =================
+    const donateBackdrop = document.getElementById("donateBackdrop");
+    const donateSideBtn = document.getElementById("donateSideBtn");
+    const closeDonateModalBtn = document.getElementById("closeDonateModal");
+    const donateAmountInput = document.getElementById("donateAmountInput");
+    const donateMessageInput = document.getElementById("donateMessageInput");
+    const donateResult = document.getElementById("donateResult");
+    const donateResultText = document.getElementById("donateResultText");
+
+    donateSideBtn.addEventListener("click", () => {
+      donateResult.classList.remove("visible");
+      donateBackdrop.classList.add("open");
+      donateBackdrop.setAttribute("aria-hidden", "false");
+    });
+
+    function closeDonateModal() {
+      donateBackdrop.classList.remove("open");
+      donateBackdrop.setAttribute("aria-hidden", "true");
+    }
+
+    closeDonateModalBtn.addEventListener("click", closeDonateModal);
+    donateBackdrop.addEventListener("click", (e) => {
+      if (e.target === donateBackdrop) closeDonateModal();
+    });
+
+    document.querySelectorAll(".donate-preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".donate-preset-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        donateAmountInput.value = Number(btn.dataset.amount).toFixed(2);
+      });
+    });
+
+    donateAmountInput.addEventListener("input", () => {
+      document.querySelectorAll(".donate-preset-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.amount) === Number(donateAmountInput.value));
+      });
+    });
+
+    document.getElementById("donateForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = parseFloat(donateAmountInput.value);
+      if (isNaN(val) || val <= 0) return;
+
+      const formatted = val.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      const donor = sessionStorage.getItem(SESSION_USER_KEY) || "Viajante";
+      const note = donateMessageInput.value.trim();
+
+      donateResultText.innerHTML = `Obrigado, <strong>donor</strong>!Doaçãode<strong>{formatted}</strong> pronta para envio via PIX${note ? ` ("${note}")` : ""}.`;
+      donateResult.classList.add("visible");
+    });
+
+    document.getElementById("copyPixBtn").addEventListener("click", (e) => {
+      const pixField = document.getElementById("pixKeyField");
+      pixField.select();
+      navigator.clipboard?.writeText(pixField.value);
+      e.target.textContent = "Copiado!";
+      setTimeout(() => {
+        e.target.textContent = "Copiar PIX";
+      }, 2000);
+    });
+
+    // ================= DADOS DE PONTOS TURÍSTICOS, 7 MARAVILHAS E HOTÉIS =================
+    const places = [
+      // ================= AS 7 MARAVILHAS DO MUNDO MODERNO =================
+      {
+        id: 301,
+        name: "Cristo Redentor",
+        city: "Rio de Janeiro, RJ",
+        country: "Brasil",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "Consulte valores do Trem do Corcovado / Paineiras",
+        hours: "Diariamente, 08h às 19h",
+        image: "https://images.unsplash.com/photo-1516306580123-e6e52b1b7b5f?auto=format&fit=crop&w=800&q=80",
+        description: "Uma das 7 Maravilhas do Mundo Moderno, no alto do Morro do Corcovado, com vista panorâmica da Baía de Guanabara e das praias cariocas.",
+        mapQuery: "Cristo Redentor Rio de Janeiro"
+      },
+      {
+        id: 601,
+        name: "Chichén Itzá",
+        city: "Yucatán",
+        country: "México",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "Cerca de MXN 648 (estrangeiros)",
+        hours: "Diariamente, 08h às 17h",
+        image: "https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=800&q=80",
+        description: "Antiga cidade maia e uma das 7 Maravilhas do Mundo Moderno, dominada pela pirâmide escalonada de Kukulkán (El Castillo).",
+        mapQuery: "Chichen Itza Yucatan Mexico"
+      },
+      {
+        id: 801,
+        name: "Machu Picchu",
+        city: "Cusco",
+        country: "Peru",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "A partir de PEN 152 (ingressos com horário marcado)",
+        hours: "Diariamente, 06h às 17h",
+        image: "https://images.unsplash.com/photo-1526392060635-9d6019884377?auto=format&fit=crop&w=800&q=80",
+        description: "Cidadela inca do século XV erguida a 2.430 metros de altitude nos Andes peruanos, famosa por sua engenharia em pedra e vistas entre nuvens.",
+        mapQuery: "Machu Picchu Peru"
+      },
+      {
+        id: 802,
+        name: "Coliseu de Roma",
+        city: "Roma",
+        country: "Itália",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "A partir de € 18 (inclui Fórum Romano e Monte Palatino)",
+        hours: "Diariamente, 08h30 às 19h (varia conforme a estação)",
+        image: "https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=80",
+        description: "Maior anfiteatro já construído pelo Império Romano, palco histórico de batalhas de gladiadores e símbolo eterno da arquitetura antiga.",
+        mapQuery: "Colosseum Rome Italy"
+      },
+      {
+        id: 803,
+        name: "Cidade Histórica de Petra",
+        city: "Ma'an",
+        country: "Jordânia",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "A partir de JOD 50 (1 dia para visitantes internacionais)",
+        hours: "Diariamente, 06h às 18h",
+        image: "https://images.unsplash.com/photo-1579606032821-4e6161c81bd3?auto=format&fit=crop&w=800&q=80",
+        description: "Conhecida como a Cidade Rosa, foi esculpida diretamente nos penhascos de arenito pelos nabateus há mais de 2.000 anos.",
+        mapQuery: "Petra Jordan"
+      },
+      {
+        id: 804,
+        name: "Taj Mahal",
+        city: "Agra, Uttar Pradesh",
+        country: "Índia",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "INR 1.100 (estrangeiros)",
+        hours: "Sábado a quinta, do nascer ao pôr do sol (fechado às sextas)",
+        image: "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=800&q=80",
+        description: "Mausoléu de mármore branco construído pelo imperador Shah Jahan em homenagem à sua esposa Mumtaz Mahal, obra-prima da arquitetura mogol.",
+        mapQuery: "Taj Mahal Agra India"
+      },
+      {
+        id: 805,
+        name: "Grande Muralha da China",
+        city: "Pequim (trecho Mutianyu / Badaling)",
+        country: "China",
+        category: "Cultura",
+        isWonder: true,
+        rating: "4.9",
+        price: "A partir de CNY 40 a CNY 65 (teleférico à parte)",
+        hours: "Diariamente, 07h30 às 18h",
+        image: "https://images.unsplash.com/photo-1508804185872-d7badad00f7d?auto=format&fit=crop&w=800&q=80",
+        description: "Imensa série de fortificações de pedra e tijolos que serpenteia por milhares de quilômetros através das montanhas do norte da China.",
+        mapQuery: "Great Wall of China Mutianyu"
+      },
+
+      // ================= PRINCIPAIS PONTOS TURÍSTICOS DO BRASIL =================
+      {
+        id: 302,
+        name: "Parque Bondinho Pão de Açúcar",
+        city: "Rio de Janeiro, RJ",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Ingresso pago para o teleférico",
+        hours: "Diariamente, 08h30 às 20h",
+        image: "https://images.unsplash.com/photo-1483729558449-99ef09a8c325?auto=format&fit=crop&w=800&q=80",
+        description: "Complexo de morros na entrada da Baía de Guanabara ligado pelo famoso teleférico com vista de 360 graus do Rio de Janeiro.",
+        mapQuery: "Pao de Acucar Rio de Janeiro"
+      },
+      {
+        id: 303,
+        name: "Cataratas do Iguaçu",
+        city: "Foz do Iguaçu, PR",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Ingresso do Parque Nacional do Iguaçu",
+        hours: "Diariamente, 09h às 16h",
+        image: "https://images.unsplash.com/photo-1534258936925-c58bed479fcb?auto=format&fit=crop&w=800&q=80",
+        description: "Maior conjunto de quedas-d'água do mundo em extensão, com passarelas sobre a Garganta do Diabo e passeios de barco.",
+        mapQuery: "Cataratas do Iguacu Foz do Iguacu"
+      },
+      {
+        id: 304,
+        name: "Parque Nacional dos Lençóis Maranhenses",
+        city: "Barreirinhas, MA",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Acesso livre (passeios de 4x4 e guias pagos)",
+        hours: "Diariamente, 08h às 18h",
+        image: "https://images.unsplash.com/photo-1596422846543-75c6fc197f07?auto=format&fit=crop&w=800&q=80",
+        description: "Imensidão de dunas de areia branca intercaladas por lagoas cristalinas de água da chuva, com auge entre maio e setembro.",
+        mapQuery: "Lencois Maranhenses Barreirinhas"
+      },
+      {
+        id: 305,
+        name: "Baía do Sancho (Fernando de Noronha)",
+        city: "Fernando de Noronha, PE",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Taxa de Preservação Ambiental + ingresso PARNAMAR",
+        hours: "08h às 18h",
+        image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+        description: "Praia cercada por falésias cobertas de vegetação e águas verde-esmeralda ideais para mergulho livre com tartarugas e golfinhos.",
+        mapQuery: "Baia do Sancho Fernando de Noronha"
+      },
+      {
+        id: 306,
+        name: "Pelourinho e Elevador Lacerda",
+        city: "Salvador, BA",
+        country: "Brasil",
+        category: "Cultura",
+        rating: "4.8",
+        price: "Acesso livre às ruas; igrejas e museus com ingresso",
+        hours: "Aberto diariamente",
+        image: "https://images.unsplash.com/photo-1583531352515-8884af319dc1?auto=format&fit=crop&w=800&q=80",
+        description: "Centro histórico patrimônio da UNESCO com casarões coloniais coloridos, igrejas barrocas, música baiana e vista para a Baía de Todos-os-Santos.",
+        mapQuery: "Pelourinho Salvador Bahia"
+      },
+      {
+        id: 307,
+        name: "Centro Histórico de Ouro Preto",
+        city: "Ouro Preto, MG",
+        country: "Brasil",
+        category: "Cultura",
+        rating: "4.9",
+        price: "Acesso livre às ruas; igrejas e museus pagos",
+        hours: "09h às 17h (atrações internas)",
+        image: "https://images.unsplash.com/photo-1590059390047-f5e617b6cbc7?auto=format&fit=crop&w=800&q=80",
+        description: "Joia do barroco brasileiro com ladeiras de pedra, obras de Aleijadinho e igrejas históricas como a de São Francisco de Assis.",
+        mapQuery: "Centro Historico de Ouro Preto"
+      },
+      {
+        id: 308,
+        name: "MASP e Avenida Paulista",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Cultura",
+        rating: "4.8",
+        price: "Ingresso pago (gratuito às terças-feiras)",
+        hours: "Terça, 10h às 20h; Quarta a domingo, 10h às 18h",
+        image: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=800&q=80",
+        description: "O Museu de Arte de São Paulo, projetado por Lina Bo Bardi com seu icônico vão livre, reúne o maior acervo de arte europeia da América Latina.",
+        mapQuery: "MASP Avenida Paulista Sao Paulo"
+      },
+      {
+        id: 309,
+        name: "Parque Ibirapuera",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Entrada gratuita",
+        hours: "Diariamente, 05h às 00h",
+        image: "https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=800&q=80",
+        description: "Principal parque urbano da capital paulista com lagos, ciclovias, marquise projetada por Oscar Niemeyer e museus culturais.",
+        mapQuery: "Parque Ibirapuera Sao Paulo"
+      },
+      {
+        id: 310,
+        name: "Mercado Municipal de São Paulo (Mercadão)",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Gastronomia",
+        rating: "4.7",
+        price: "Entrada gratuita",
+        hours: "Segunda a sábado, 06h às 18h; Domingo, 06h às 16h",
+        image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+        description: "Edifício histórico com vitrais belgas famoso pelas frutas exóticas, pastel de bacalhau e o clássico sanduíche de mortadela.",
+        mapQuery: "Mercado Municipal de Sao Paulo"
+      },
+      {
+        id: 311,
+        name: "Teatro Amazonas",
+        city: "Manaus, AM",
+        country: "Brasil",
+        category: "Cultura",
+        rating: "4.9",
+        price: "Ingresso para visita guiada",
+        hours: "Terça a sábado, 09h às 17h; Domingo, 09h às 13h",
+        image: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80",
+        description: "Símbolo do ciclo da borracha no coração da Amazônia, famoso por sua cúpula revestida com 36 mil escamas de cerâmica nas cores do Brasil.",
+        mapQuery: "Teatro Amazonas Manaus"
+      },
+      {
+        id: 312,
+        name: "Parque Estadual do Jalapão",
+        city: "Mateiros, TO",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Expedições guiadas e taxas locais nos fervedouros",
+        hours: "Visitas diurnas",
+        image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+        description: "Santuário do cerrado brasileiro conhecido pelos fervedouros de águas cristalinas onde é impossível afundar, dunas douradas e cachoeiras.",
+        mapQuery: "Jalapao Tocantins"
+      },
+      {
+        id: 313,
+        name: "Parque Nacional da Chapada Diamantina",
+        city: "Lençóis, BA",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Acesso livre ao parque (grutas com taxas locais)",
+        hours: "08h às 17h",
+        image: "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=800&q=80",
+        description: "Região serrana com cachoeiras gigantes como a da Fumaça, poços de água azul translúcida e o mirante do Morro do Pai Inácio.",
+        mapQuery: "Chapada Diamantina Bahia"
+      },
+      {
+        id: 314,
+        name: "Gruta do Lago Azul",
+        city: "Bonito, MS",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Passeio agendado via agências locais",
+        hours: "07h às 14h",
+        image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80",
+        description: "Caverna com formações geológicas milenares e um lago subterrâneo de azul intenso na capital brasileira do ecoturismo.",
+        mapQuery: "Gruta do Lago Azul Bonito"
+      },
+      {
+        id: 315,
+        name: "Praça dos Três Poderes",
+        city: "Brasília, DF",
+        country: "Brasil",
+        category: "Cultura",
+        rating: "4.7",
+        price: "Acesso livre (visitas guiadas nos palácios)",
+        hours: "Aberto 24h",
+        image: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=800&q=80",
+        description: "Coração cívico e arquitetônico da capital federal projetado por Lúcio Costa e Oscar Niemeyer, reunindo Palácio do Planalto, STF e Congresso Nacional.",
+        mapQuery: "Praca dos Tres Poderes Brasilia"
+      },
+      {
+        id: 316,
+        name: "Mercado Ver-o-Peso",
+        city: "Belém, PA",
+        country: "Brasil",
+        category: "Gastronomia",
+        rating: "4.7",
+        price: "Entrada gratuita",
+        hours: "Segunda a sábado, 05h às 18h; Domingo, 05h às 13h",
+        image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+        description: "Maior feira livre da América Latina às margens da Baía do Guajará, onde se encontram açaí fresco, tacacá, peixes amazônicos e ervas medicinais.",
+        mapQuery: "Mercado Ver-o-Peso Belem"
+      },
+      {
+        id: 317,
+        name: "Jardim Botânico",
+        city: "Curitiba, PR",
+        country: "Brasil",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Gratuito",
+        hours: "Terça a domingo, 06h às 19h30",
+        image: "https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=800&q=80",
+        description: "Estufa de vidro inspirada no Palácio de Cristal, cercada por jardins geométricos e trilhas em meio à mata.",
+        mapQuery: "Jardim Botanico Curitiba"
+      },
+      {
+        id: 318,
+        name: "Museu Oscar Niemeyer",
+        city: "Curitiba, PR",
+        country: "Brasil",
+        category: "Cultura",
+        rating: "4.8",
+        price: "A partir de R$ 20 (varia conforme regras)",
+        hours: "Terça a domingo, 10h às 18h",
+        image: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=800&q=80",
+        description: "Espaço cultural icônico com arquitetura marcante e exposições de artes visuais, arquitetura e design.",
+        mapQuery: "Museu Oscar Niemeyer Curitiba"
+      },
+
+      // ================= HOTÉIS NO BRASIL =================
+      {
+        id: 101,
+        name: "Copacabana Palace, A Belmond Hotel",
+        city: "Rio de Janeiro, RJ",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 3.500",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
+        description: "Ícone centenário da hotelaria de luxo em frente à Praia de Copacabana, famoso por sua piscina lendária, arquitetura art déco e alta gastronomia.",
+        mapQuery: "Copacabana Palace Rio de Janeiro"
+      },
+      {
+        id: 102,
+        name: "Rosewood São Paulo",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 4.100",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=800&q=80",
+        description: "Oásis urbano na Cidade Matarazzo com torre vertical assinada por Jean Nouvel, interiores de Philippe Starck e mais de 450 obras de arte brasileira.",
+        mapQuery: "Rosewood Sao Paulo"
+      },
+      {
+        id: 103,
+        name: "Hotel das Cataratas, A Belmond Hotel",
+        city: "Foz do Iguaçu, PR",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 4.100",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80",
+        description: "Único hotel localizado dentro do Parque Nacional do Iguaçu, oferecendo acesso exclusivo às Cataratas fora do horário de visitação pública.",
+        mapQuery: "Hotel das Cataratas Foz do Iguacu"
+      },
+      {
+        id: 104,
+        name: "Palácio Tangará",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 3.400",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80",
+        description: "Cercado pelo verde do Parque Burle Marx, combina elegância clássica, spa completo e gastronomia premiada.",
+        mapQuery: "Palacio Tangara Sao Paulo"
+      },
+      {
+        id: 105,
+        name: "Hotel Fasano Rio de Janeiro",
+        city: "Rio de Janeiro, RJ",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 3.500",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80",
+        description: "Localizado na orla de Ipanema com design de Philippe Starck e piscina de borda infinita com vista para o Morro Dois Irmãos.",
+        mapQuery: "Hotel Fasano Rio de Janeiro"
+      },
+      {
+        id: 106,
+        name: "Hotel Fasano São Paulo",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 3.400",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80",
+        description: "Referência em hospitalidade e arquitetura nos Jardins, com o tradicional restaurante Fasano e o bar Baretto.",
+        mapQuery: "Hotel Fasano Sao Paulo Jardins"
+      },
+      {
+        id: 107,
+        name: "UXUA Casa Hotel & Spa",
+        city: "Trancoso, BA",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 3.600",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=800&q=80",
+        description: "Casas históricas restauradas no Quadrado de Trancoso com técnicas artesanais baianas, piscina de quartzo aventurino e beach lounge.",
+        mapQuery: "UXUA Casa Hotel Spa Trancoso"
+      },
+      {
+        id: 108,
+        name: "Hotel Unique",
+        city: "São Paulo, SP",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.8",
+        price: "Diárias a partir de R$ 2.600",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=800&q=80",
+        description: "Obra-prima arquitetônica em forma de arco invertido projetada por Ruy Ohtake, com o famoso restaurante e bar Skye na cobertura.",
+        mapQuery: "Hotel Unique Sao Paulo"
+      },
+      {
+        id: 109,
+        name: "Awasi Santa Catarina (ex-Ponta dos Ganchos)",
+        city: "Governador Celso Ramos, SC",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 3.800",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=800&q=80",
+        description: "Resort exclusivo em península privativa na Costa Esmeralda com bangalôs voltados para o mar e atendimento personalizado.",
+        mapQuery: "Awasi Santa Catarina Governador Celso Ramos"
+      },
+      {
+        id: 110,
+        name: "Nannai Resort & Spa",
+        city: "Ipojuca (Muro Alto), PE",
+        country: "Brasil",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de R$ 2.400",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=80",
+        description: "Resort à beira-mar em Porto de Galinhas conhecido pelos bangalôs sobre espelhos-d'água e piscinas naturais protegidas por recifes.",
+        mapQuery: "Nannai Resort Spa Muro Alto"
+      },
+
+      // ================= ESTADOS UNIDOS (EUA) =================
+      {
+        id: 401,
+        name: "Estátua da Liberdade",
+        city: "Nova York, NY",
+        country: "EUA",
+        category: "Cultura",
+        rating: "4.9",
+        price: "A partir de US$ 25 (balsa oficial)",
+        hours: "Diariamente, 09h às 17h",
+        image: "https://images.unsplash.com/photo-1605130284535-11dd9eedc58a?auto=format&fit=crop&w=800&q=80",
+        description: "Monumento neoclássico na Ilha da Liberdade, símbolo histórico da independência e vista icônica do porto de Nova York.",
+        mapQuery: "Statue of Liberty New York"
+      },
+      {
+        id: 406,
+        name: "Walt Disney World Resort",
+        city: "Orlando, FL",
+        country: "EUA",
+        category: "Cultura",
+        rating: "4.9",
+        price: "Ingressos a partir de US$ 109 por dia",
+        hours: "Geralmente das 08h30 às 22h (varia por parque)",
+        image: "https://images.unsplash.com/photo-1597466599360-3b9775841aec?auto=format&fit=crop&w=800&q=80",
+        description: "Maior complexo de entretenimento do mundo, reunindo quatro parques temáticos (Magic Kingdom, EPCOT, Hollywood Studios e Animal Kingdom).",
+        mapQuery: "Walt Disney World Orlando"
+      },
+      {
+        id: 407,
+        name: "Chelsea Market",
+        city: "Nova York, NY",
+        country: "EUA",
+        category: "Gastronomia",
+        rating: "4.8",
+        price: "Entrada gratuita",
+        hours: "Diariamente, 07h às 22h",
+        image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+        description: "Mercado gastronômico instalado em uma antiga fábrica de biscoitos no bairro de Chelsea, repleto de restaurantes, padarias e lojas artesanais.",
+        mapQuery: "Chelsea Market New York"
+      },
+      {
+        id: 408,
+        name: "The Plaza Hotel",
+        city: "Nova York, NY",
+        country: "EUA",
+        category: "Hotéis",
+        rating: "4.8",
+        price: "Diárias a partir de US$ 950",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
+        description: "Hotel histórico em estilo castelo francês na esquina da Quinta Avenida com o Central Park, famoso pelo chá da tarde no Palm Court.",
+        mapQuery: "The Plaza Hotel New York"
+      },
+
+      // ================= CANADÁ =================
+      {
+        id: 501,
+        name: "Cataratas do Niágara",
+        city: "Niagara Falls, ON",
+        country: "Canadá",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Acesso gratuito ao calçadão (passeios de barco pagos)",
+        hours: "Aberto 24h",
+        image: "https://images.unsplash.com/photo-1489447068241-b3490214e879?auto=format&fit=crop&w=800&q=80",
+        description: "Conjunto monumental de quedas-d'água na fronteira entre Canadá e EUA, com destaque para a curva Horseshoe Falls e passeios de barco até a base.",
+        mapQuery: "Niagara Falls Ontario Canada"
+      },
+      {
+        id: 502,
+        name: "Parque Nacional de Banff e Lake Louise",
+        city: "Banff, AB",
+        country: "Canadá",
+        category: "Natureza",
+        rating: "4.9",
+        price: "A partir de CAD 11 por adulto/dia",
+        hours: "Aberto 24h",
+        image: "https://images.unsplash.com/photo-1503614472-8c93d56e92ce?auto=format&fit=crop&w=800&q=80",
+        description: "Coração das Montanhas Rochosas Canadenses, famoso pelos lagos glaciais azul-turquesa, picos nevados e trilhas panorâmicas.",
+        mapQuery: "Banff National Park Lake Louise"
+      },
+      {
+        id: 503,
+        name: "CN Tower",
+        city: "Toronto, ON",
+        country: "Canadá",
+        category: "Cultura",
+        rating: "4.8",
+        price: "A partir de CAD 43",
+        hours: "Diariamente, 09h30 às 21h",
+        image: "https://images.unsplash.com/photo-1517090504586-fde19ea6066f?auto=format&fit=crop&w=800&q=80",
+        description: "Torre de 553 metros de altura que domina o horizonte de Toronto, com mirante de piso de vidro e restaurante giratório a 351 metros.",
+        mapQuery: "CN Tower Toronto"
+      },
+      {
+        id: 504,
+        name: "Vieux-Québec (Velha Quebec)",
+        city: "Cidade de Quebec, QC",
+        country: "Canadá",
+        category: "Cultura",
+        rating: "4.9",
+        price: "Acesso livre às ruas históricas",
+        hours: "Aberto diariamente",
+        image: "https://images.unsplash.com/photo-1519178614-68673b201f36?auto=format&fit=crop&w=800&q=80",
+        description: "Bairro histórico murado patrimônio da UNESCO com arquitetura europeia do século XVII, ruas de paralelepípedos e o icônico Château Frontenac.",
+        mapQuery: "Old Quebec City Canada"
+      },
+      {
+        id: 505,
+        name: "Stanley Park",
+        city: "Vancouver, BC",
+        country: "Canadá",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Entrada gratuita",
+        hours: "Diariamente, 06h às 22h",
+        image: "https://images.unsplash.com/photo-1559511260-66a654ae982a?auto=format&fit=crop&w=800&q=80",
+        description: "Imenso parque urbano cercado pelo mar com a famosa ciclovia Seawall, floresta temperada, totens indígenas e vista para as montanhas.",
+        mapQuery: "Stanley Park Vancouver"
+      },
+      {
+        id: 506,
+        name: "St. Lawrence Market",
+        city: "Toronto, ON",
+        country: "Canadá",
+        category: "Gastronomia",
+        rating: "4.8",
+        price: "Entrada gratuita",
+        hours: "Terça a sexta, 09h às 19h; Sábado, 07h às 17h",
+        image: "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?auto=format&fit=crop&w=800&q=80",
+        description: "Mercado público histórico fundado em 1803 com mais de 120 comerciantes de queijos artesanais, frutos do mar e o tradicional sanduíche de peameal bacon.",
+        mapQuery: "St Lawrence Market Toronto"
+      },
+      {
+        id: 507,
+        name: "Fairmont Le Château Frontenac",
+        city: "Cidade de Quebec, QC",
+        country: "Canadá",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de CAD 450",
+        hours: "Check-in 16h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80",
+        description: "Um dos hotéis mais fotografados do mundo, erguido no topo de um promontório com vista panorâmica para o Rio São Lourenço.",
+        mapQuery: "Fairmont Le Chateau Frontenac Quebec"
+      },
+
+      // ================= MÉXICO =================
+      {
+        id: 602,
+        name: "Zona Arqueológica de Tulum",
+        city: "Tulum, Quintana Roo",
+        country: "México",
+        category: "Cultura",
+        rating: "4.8",
+        price: "Cerca de MXN 95 (mais taxas do parque)",
+        hours: "Diariamente, 08h às 17h",
+        image: "https://images.unsplash.com/photo-1504730655501-24c39ac53f0e?auto=format&fit=crop&w=800&q=80",
+        description: "Única cidade murada construída pelos maias à beira do Mar do Caribe, combinando templos históricos e falésias sobre praias azul-turquesa.",
+        mapQuery: "Zona Arqueologica de Tulum Mexico"
+      },
+      {
+        id: 603,
+        name: "Museu Nacional de Antropologia",
+        city: "Cidade do México, CDMX",
+        country: "México",
+        category: "Cultura",
+        rating: "4.9",
+        price: "MXN 95",
+        hours: "Terça a domingo, 09h às 18h",
+        image: "https://images.unsplash.com/photo-1585464231875-d9ef1f5ad396?auto=format&fit=crop&w=800&q=80",
+        description: "Maior museu do México, abrigando tesouros pré-hispânicos das civilizações asteca e maia, incluindo a famosa Pedra do Sol.",
+        mapQuery: "Museo Nacional de Antropologia Mexico City"
+      },
+      {
+        id: 604,
+        name: "Cenote Ik Kil",
+        city: "Tinúm, Yucatán",
+        country: "México",
+        category: "Natureza",
+        rating: "4.8",
+        price: "Cerca de MXN 200",
+        hours: "Diariamente, 09h às 17h",
+        image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
+        description: "Caverna natural a céu aberto com águas doces cristalinas, cipós pendentes e pequenas cascatas, próxima a Chichén Itzá.",
+        mapQuery: "Cenote Ik Kil Yucatan Mexico"
+      },
+      {
+        id: 605,
+        name: "Mercado de San Juan",
+        city: "Cidade do México, CDMX",
+        country: "México",
+        category: "Gastronomia",
+        rating: "4.7",
+        price: "Entrada gratuita",
+        hours: "Diariamente, 07h às 17h",
+        image: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=800&q=80",
+        description: "Mercado tradicional no centro histórico famoso pela culinária mexicana autêntica, tapas, frutas exóticas, moles e ingredientes gourmet.",
+        mapQuery: "Mercado de San Juan Mexico City"
+      },
+      {
+        id: 606,
+        name: "Hotel Xcaret México",
+        city: "Playa del Carmen, Quintana Roo",
+        country: "México",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias All-Fun Inclusive a partir de US$ 750",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=800&q=80",
+        description: "Resort eco-integrado na Riviera Maya com rios naturais, enseadas privativas e acesso ilimitado aos parques temáticos do Grupo Xcaret.",
+        mapQuery: "Hotel Xcaret Mexico Playa del Carmen"
+      },
+
+      // ================= ÁFRICA =================
+      {
+        id: 701,
+        name: "Table Mountain (Montanha da Mesa)",
+        city: "Cidade do Cabo",
+        country: "África do Sul",
+        category: "Natureza",
+        rating: "4.9",
+        price: "A partir de ZAR 420 (teleférico ida e volta)",
+        hours: "Diariamente, 08h às 18h (sujeito ao clima)",
+        image: "https://images.unsplash.com/photo-1580060839134-75a5edca2e99?auto=format&fit=crop&w=800&q=80",
+        description: "Formação rochosa icônica com topo plano que domina a Cidade do Cabo, oferecendo vistas panorâmicas do Oceano Atlântico e trilhas incríveis.",
+        mapQuery: "Table Mountain Cape Town South Africa"
+      },
+      {
+        id: 702,
+        name: "Parque Nacional Kruger",
+        city: "Mpumalanga / Limpopo",
+        country: "África do Sul",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Taxa de conservação a partir de ZAR 486/dia",
+        hours: "Diariamente, 05h30 às 18h30",
+        image: "https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=800&q=80",
+        description: "Uma das maiores reservas de vida selvagem da África, famosa pelos safáris para avistar os 'Big Five' (leão, leopardo, rinoceronte, elefante e búfalo).",
+        mapQuery: "Kruger National Park South Africa"
+      },
+      {
+        id: 703,
+        name: "Pirâmides de Gizé e Grande Esfinge",
+        city: "Gizé (Cairo)",
+        country: "Egito",
+        category: "Cultura",
+        rating: "4.9",
+        price: "A partir de EGP 540",
+        hours: "Diariamente, 07h às 17h",
+        image: "https://images.unsplash.com/photo-1503177119275-0aa32b3a9368?auto=format&fit=crop&w=800&q=80",
+        description: "Única das Sete Maravilhas do Mundo Antigo ainda de pé, reunindo as pirâmides de Quéops, Quéfren e Miquerinos no deserto egípcio.",
+        mapQuery: "Pyramids of Giza Egypt"
+      },
+      {
+        id: 704,
+        name: "Medina de Marrakech e Praça Jemaa el-Fna",
+        city: "Marrakech",
+        country: "Marrocos",
+        category: "Cultura",
+        rating: "4.8",
+        price: "Acesso livre às ruas e mercados (souks)",
+        hours: "Aberto diariamente (mais vibrante ao entardecer)",
+        image: "https://images.unsplash.com/photo-1597212618440-806262de4f6b?auto=format&fit=crop&w=800&q=80",
+        description: "Coração histórico da Cidade Vermelha com labirintos de mercados tradicionais, especiarias, artesanato marroquino e gastronomia típica.",
+        mapQuery: "Jemaa el-Fnaa Marrakech Morocco"
+      },
+      {
+        id: 705,
+        name: "La Mamounia",
+        city: "Marrakech",
+        country: "Marrocos",
+        category: "Hotéis",
+        rating: "4.9",
+        price: "Diárias a partir de US$ 850",
+        hours: "Check-in 15h / Check-out 12h",
+        image: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=800&q=80",
+        description: "Hotel-palácio lendário cercado por jardins centenários de oliveiras e laranjeiras, combinando arquitetura árabe-andaluza e hospitalidade de luxo.",
+        mapQuery: "La Mamounia Marrakech"
+      },
+      {
+        id: 706,
+        name: "Reserva Nacional Maasai Mara",
+        city: "Condado de Narok",
+        country: "Quênia",
+        category: "Natureza",
+        rating: "4.9",
+        price: "A partir de US$ 100 por dia (alta temporada US$ 200)",
+        hours: "Diariamente, 06h às 18h",
+        image: "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=800&q=80",
+        description: "Savana mundialmente famosa pela Grande Migração anual de milhões de gnus e zebras, além de encontros culturais com o povo Maasai.",
+        mapQuery: "Maasai Mara National Reserve Kenya"
+      },
+      {
+        id: 707,
+        name: "Parque Nacional do Serengeti e Monte Kilimanjaro",
+        city: "Arusha / Kilimanjaro",
+        country: "Tanzânia",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Taxas de parque a partir de US$ 70/dia",
+        hours: "Diariamente, 06h às 18h",
+        image: "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?auto=format&fit=crop&w=800&q=80",
+        description: "Planícies infinitas repletas de vida selvagem ao lado do ponto mais alto da África, o pico nevado do Monte Kilimanjaro (5.895 m).",
+        mapQuery: "Serengeti National Park Tanzania"
+      },
+      {
+        id: 708,
+        name: "Dunas de Sossusvlei (Deserto do Namibe)",
+        city: "Hardap",
+        country: "Namíbia",
+        category: "Natureza",
+        rating: "4.9",
+        price: "Cerca de NAD 150 por adulto",
+        hours: "Do nascer ao pôr do sol",
+        image: "https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=800&q=80",
+        description: "Algumas das dunas de areia vermelha mais altas do mundo, contrastando com o solo branco argiloso e árvores petrificadas de Deadvlei.",
+        mapQuery: "Sossusvlei Namibia"
+      },
+      {
+        id: 709,
+        name: "Avenida dos Baobás",
+        city: "Morondava",
+        country: "Madagascar",
+        category: "Natureza",
+        rating: "4.8",
+        price: "Acesso gratuito",
+        hours: "Aberto 24h (melhor ao nascer e pôr do sol)",
+        image: "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=800&q=80",
+        description: "Estrada de terra ladeada por dezenas de baobás gigantes com mais de 800 anos de idade, símbolo natural único de Madagascar.",
+        mapQuery: "Avenue of the Baobabs Madagascar"
+      }
+    ];
+
+    // Mapeamento ISO numérico (world-atlas) -> país e código ISO2 para bandeira
+    const countryConfig = {
+      // América do Sul
+      "076": { name: "Brasil", code: "br", label: "BRASIL" },
+      "032": { name: "Argentina", code: "ar", label: "ARGENTINA" },
+      "152": { name: "Chile", code: "cl", label: "CHILE", small: true },
+      "858": { name: "Uruguai", code: "uy", label: "URUGUAI", small: true },
+      "600": { name: "Paraguai", code: "py", label: "PARAGUAI", small: true },
+      "068": { name: "Bolívia", code: "bo", label: "BOLÍVIA", small: true },
+      "604": { name: "Peru", code: "pe", label: "PERU", small: true },
+      "218": { name: "Equador", code: "ec", label: "EQUADOR", small: true },
+      "170": { name: "Colômbia", code: "co", label: "COLÔMBIA", small: true },
+      "862": { name: "Venezuela", code: "ve", label: "VENEZUELA", small: true },
+      "328": { name: "Guiana", code: "gy", label: "GUIANA", small: true },
+      "740": { name: "Suriname", code: "sr", label: "SURINAME", small: true },
+
+      // América do Norte
+      "840": { name: "EUA", code: "us", label: "EUA" },
+      "124": { name: "Canadá", code: "ca", label: "CANADÁ" },
+      "484": { name: "México", code: "mx", label: "MÉXICO" },
+
+      // Europa (44 países soberanos)
+      "008": { name: "Albânia", code: "al", label: "ALB", small: true },
+      "276": { name: "Alemanha", code: "de", label: "ALEMANHA", small: true },
+      "020": { name: "Andorra", code: "ad", label: "AND", small: true },
+      "040": { name: "Áustria", code: "at", label: "ÁUSTRIA", small: true },
+      "056": { name: "Bélgica", code: "be", label: "BEL", small: true },
+      "112": { name: "Bielorrússia", code: "by", label: "BIELORRÚSSIA", small: true },
+      "070": { name: "Bósnia e Herzegovina", code: "ba", label: "BIH", small: true },
+      "100": { name: "Bulgária", code: "bg", label: "BULGÁRIA", small: true },
+      "203": { name: "Chéquia", code: "cz", label: "CHÉQUIA", small: true },
+      "191": { name: "Croácia", code: "hr", label: "CROÁCIA", small: true },
+      "208": { name: "Dinamarca", code: "dk", label: "DINAMARCA", small: true },
+      "703": { name: "Eslováquia", code: "sk", label: "SVK", small: true },
+      "705": { name: "Eslovênia", code: "si", label: "SVN", small: true },
+      "724": { name: "Espanha", code: "es", label: "ESPANHA", small: true },
+      "233": { name: "Estônia", code: "ee", label: "ESTÔNIA", small: true },
+      "246": { name: "Finlândia", code: "fi", label: "FINLÂNDIA", small: true },
+      "250": { name: "França", code: "fr", label: "FRANÇA", small: true },
+      "300": { name: "Grécia", code: "gr", label: "GRÉCIA", small: true },
+      "348": { name: "Hungria", code: "hu", label: "HUNGRIA", small: true },
+      "372": { name: "Irlanda", code: "ie", label: "IRLANDA", small: true },
+      "352": { name: "Islândia", code: "is", label: "ISLÂNDIA", small: true },
+      "380": { name: "Itália", code: "it", label: "ITÁLIA", small: true },
+      "428": { name: "Letônia", code: "lv", label: "LETÔNIA", small: true },
+      "438": { name: "Liechtenstein", code: "li", label: "LIE", small: true },
+      "440": { name: "Lituânia", code: "lt", label: "LITUÂNIA", small: true },
+      "442": { name: "Luxemburgo", code: "lu", label: "LUX", small: true },
+      "807": { name: "Macedônia do Norte", code: "mk", label: "MKD", small: true },
+      "470": { name: "Malta", code: "mt", label: "MLT", small: true },
+      "498": { name: "Moldávia", code: "md", label: "MOLDÁVIA", small: true },
+      "492": { name: "Mônaco", code: "mc", label: "MCO", small: true },
+      "499": { name: "Montenegro", code: "me", label: "MNE", small: true },
+      "578": { name: "Noruega", code: "no", label: "NORUEGA", small: true },
+      "528": { name: "Países Baixos", code: "nl", label: "NLD", small: true },
+      "616": { name: "Polônia", code: "pl", label: "POLÔNIA", small: true },
+      "620": { name: "Portugal", code: "pt", label: "PORTUGAL", small: true },
+      "826": { name: "Reino Unido", code: "gb", label: "REINO UNIDO", small: true },
+      "642": { name: "Romênia", code: "ro", label: "ROMÊNIA", small: true },
+      "643": { name: "Rússia", code: "ru", label: "RÚSSIA" },
+      "674": { name: "San Marino", code: "sm", label: "SMR", small: true },
+      "688": { name: "Sérvia", code: "rs", label: "SÉRVIA", small: true },
+      "752": { name: "Suécia", code: "se", label: "SUÉCIA", small: true },
+      "756": { name: "Suíça", code: "ch", label: "SUÍÇA", small: true },
+      "804": { name: "Ucrânia", code: "ua", label: "UCRÂNIA", small: true },
+      "336": { name: "Vaticano", code: "va", label: "VAT", small: true },
+
+      // África (9 países)
+      "710": { name: "África do Sul", code: "za", label: "ÁFRICA DO SUL", small: true },
+      "818": { name: "Egito", code: "eg", label: "EGITO", small: true },
+      "231": { name: "Etiópia", code: "et", label: "ETIÓPIA", small: true },
+      "450": { name: "Madagascar", code: "mg", label: "MADAGASCAR", small: true },
+      "504": { name: "Marrocos", code: "ma", label: "MARROCOS", small: true },
+      "516": { name: "Namíbia", code: "na", label: "NAMÍBIA", small: true },
+      "566": { name: "Nigéria", code: "ng", label: "NIGÉRIA", small: true },
+      "404": { name: "Quênia", code: "ke", label: "QUÊNIA", small: true },
+      "834": { name: "Tanzânia", code: "tz", label: "TANZÂNIA", small: true },
+
+      // Ásia e Oceania
+      "400": { name: "Jordânia", code: "jo", label: "JOR", small: true },
+      "356": { name: "Índia", code: "in", label: "ÍNDIA" },
+      "156": { name: "China", code: "cn", label: "CHINA" },
+      "036": { name: "Austrália", code: "au", label: "AUSTRÁLIA" }
+    };
+
+    let selectedCountry = "Todos";
+    let selectedCategory = "Todos";
+    let searchQuery = "";
+
+    const placesGrid = document.getElementById("placesGrid");
+    const searchInput = document.getElementById("searchInput");
+    const selectedCountryTag = document.getElementById("selectedCountryTag");
+    const mapTooltip = document.getElementById("mapTooltip");
+
+    // ================= RENDERIZAÇÃO DOS CARDS =================
+    function renderPlaces() {
+      const q = searchQuery.trim().toLowerCase();
+
+      const filtered = places.filter((p) => {
+        const matchCountry = selectedCountry === "Todos" || p.country === selectedCountry;
+        const matchCategory =
+          selectedCategory === "Todos" ||
+          (selectedCategory === "7 Maravilhas" ? Boolean(p.isWonder) : p.category === selectedCategory);
+        const matchSearch =
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.city.toLowerCase().includes(q) ||
+          p.country.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          (p.isWonder && "7 maravilhas".includes(q));
+        return matchCountry && matchCategory && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        placesGrid.innerHTML = `
+          <div class="empty">
+            Nenhum destino encontrado para os filtros selecionados. Tente outro país, categoria ou termo de busca.
+          </div>
+        `;
+        return;
+      }
+
+      placesGrid.innerHTML = filtered
+        .map(
+          (place) => `
+          <article class="card" data-id="${place.id}">
+            <img src="place.image"alt="{place.name}" loading="lazy" />
+            <div class="card-body">
+              <div class="card-badges">
+                ${place.isWonder ? '<span class="badge wonder">🏛️ 7 Maravilhas</span>' : ""}
+                <span class="badge place.category==="Hotéis"?"hotel":""">{place.category}</span>
+                <span class="badge badge-country">${place.country}</span>
+              </div>
+              <h2>${place.name}</h2>
+              <div class="location">📍 ${place.city}</div>
+              <p class="desc">${place.description}</p>
+              <div class="card-footer">
+                <span>⭐ ${place.rating}</span>
+                <span>${place.price}</span>
+              </div>
+            </div>
+          </article>
+        `
+        )
+        .join("");
+    }
+
+    function setCountryFilter(country) {
+      selectedCountry = country;
+      selectedCountryTag.textContent = country === "Todos" ? "Todos os países" : country;
+
+      document.querySelectorAll(".country-pill").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.country === country);
+      });
+
+      d3.selectAll(".country-shape").each(function () {
+        const shapeCountry = this.getAttribute("data-country");
+        const isSelected = country !== "Todos" && shapeCountry === country;
+        const isDimmed = country !== "Todos" && shapeCountry !== country;
+        d3.select(this).classed("selected", isSelected).classed("dimmed", isDimmed);
+      });
+
+      renderPlaces();
+    }
+
+    // Eventos de Pílulas de País e Filtros
+    document.querySelectorAll(".country-pill").forEach((btn) => {
+      btn.addEventListener("click", () => setCountryFilter(btn.dataset.country));
+    });
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedCategory = btn.dataset.category;
+        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderPlaces();
+      });
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderPlaces();
+    });
+
+    // ================= MODAL =================
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const closeModalBtn = document.getElementById("closeModal");
+
+    placesGrid.addEventListener("click", (e) => {
+      const card = e.target.closest(".card");
+      if (!card) return;
+      const place = places.find((p) => p.id === Number(card.dataset.id));
+      if (!place) return;
+
+      document.getElementById("modalImg").src = place.image;
+      document.getElementById("modalImg").alt = place.name;
+      const modalBadges = document.getElementById("modalBadges");
+      modalBadges.innerHTML = `
+        ${place.isWonder ? '<span class="badge wonder">🏛️ 7 Maravilhas do Mundo</span>' : ""}
+        <span class="badge place.category==="Hotéis"?"hotel":""">{place.category} • ${place.country}</span>
+      `;
+      document.getElementById("modalTitle").textContent = place.name;
+      document.getElementById("modalDesc").textContent = place.description;
+      document.getElementById("modalLocation").textContent = `${place.city} - ${place.country}`;
+      document.getElementById("modalHours").textContent = place.hours;
+      document.getElementById("modalPrice").textContent = place.price;
+      document.getElementById("modalMapLink").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.mapQuery)}`;
+
+      modalBackdrop.classList.add("open");
+      modalBackdrop.setAttribute("aria-hidden", "false");
+    });
+
+    function closeModal() {
+      modalBackdrop.classList.remove("open");
+      modalBackdrop.setAttribute("aria-hidden", "true");
+    }
+
+    closeModalBtn.addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeModal();
+        closeDonateModal();
+      }
+    });
+
+    // ================= MAPA-MÚNDI INTERATIVO COM D3 =================
+    async function initWorldMap() {
+      const svg = d3.select("#worldMapSvg");
+      const zoomLayer = d3.select("#mapZoomLayer");
+      const countriesLayer = d3.select("#countriesLayer");
+      const labelsLayer = d3.select("#labelsLayer");
+      const defs = d3.select("#flagDefs");
+
+      const projection = d3.geoNaturalEarth1().scale(168).translate([470, 265]);
+      const pathGenerator = d3.geoPath().projection(projection);
+
+      const zoom = d3.zoom()
+        .scaleExtent([1, 16])
+        .on("zoom", (event) => {
+          zoomLayer.attr("transform", event.transform);
+        });
+
+      svg.call(zoom);
+
+      document.getElementById("zoomInBtn").addEventListener("click", () => {
+        svg.transition().duration(300).call(zoom.scaleBy, 1.5);
+      });
+      document.getElementById("zoomOutBtn").addEventListener("click", () => {
+        svg.transition().duration(300).call(zoom.scaleBy, 0.67);
+      });
+      document.getElementById("zoomResetBtn").addEventListener("click", () => {
+        svg.transition().duration(450).call(zoom.transform, d3.zoomIdentity);
+      });
+      document.getElementById("focusSouthAmericaBtn").addEventListener("click", () => {
+        const transform = d3.zoomIdentity.translate(-380, -340).scale(2.5);
+        svg.transition().duration(550).call(zoom.transform, transform);
+      });
+      document.getElementById("focusNorthAmericaBtn").addEventListener("click", () => {
+        const transform = d3.zoomIdentity.translate(-120, -40).scale(2.2);
+        svg.transition().duration(550).call(zoom.transform, transform);
+      });
+      document.getElementById("focusEuropeBtn").addEventListener("click", () => {
+        const transform = d3.zoomIdentity.translate(-1250, -135).scale(3.6);
+        svg.transition().duration(550).call(zoom.transform, transform);
+      });
+      document.getElementById("focusAfricaBtn").addEventListener("click", () => {
+        const transform = d3.zoomIdentity.translate(-680, -290).scale(2.3);
+        svg.transition().duration(550).call(zoom.transform, transform);
+      });
+
+      try {
+        const world = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json");
+        const countries = topojson.feature(world, world.objects.countries).features;
+
+        countries.forEach((feature) => {
+          const id = String(feature.id).padStart(3, "0");
+          const cfg = countryConfig[id];
+
+          if (!cfg) {
+            countriesLayer
+              .append("path")
+              .datum(feature)
+              .attr("class", "country-base")
+              .attr("d", pathGenerator);
+            return;
+          }
+
+          const bounds = pathGenerator.bounds(feature);
+          const x = bounds[0][0];
+          const y = bounds[0][1];
+          const w = Math.max(1, bounds[1][0] - bounds[0][0]);
+          const h = Math.max(1, bounds[1][1] - bounds[0][1]);
+
+          const patternId = `flag-${id}`;
+          const pattern = defs
+            .append("pattern")
+            .attr("id", patternId)
+            .attr("patternUnits", "userSpaceOnUse")
+            .attr("x", x)
+            .attr("y", y)
+            .attr("width", w)
+            .attr("height", h);
+          pattern
+            .append("image")
+            .attr("href", `https://flagcdn.com/w320/${cfg.code}.png`)
+            .attr("x", 0)
+            .attr("y", 0)
+            .attr("width", w)
+            .attr("height", h)
+            .attr("preserveAspectRatio", "xMidYMid slice");
+
+          countriesLayer
+            .append("path")
+            .datum(feature)
+            .attr("class", "country-shape")
+            .attr("data-country", cfg.name)
+            .attr("fill", `url(#${patternId})`)
+            .attr("d", pathGenerator)
+            .on("mouseenter", () => {
+              mapTooltip.textContent = `Clique para filtrar: ${cfg.name}`;
+              mapTooltip.classList.add("visible");
+            })
+            .on("mouseleave", () => {
+              mapTooltip.classList.remove("visible");
+            })
+            .on("click", () => {
+              setCountryFilter(selectedCountry === cfg.name ? "Todos" : cfg.name);
+            });
+
+          const centroid = pathGenerator.centroid(feature);
+          if (!isNaN(centroid[0]) && !isNaN(centroid[1])) {
+            labelsLayer
+              .append("text")
+              .attr("x", centroid[0])
+              .attr("y", centroid[1])
+              .attr("class", `map-label ${cfg.small ? "sa-small" : ""}`)
+              .text(cfg.label);
+          }
+        });
+      } catch (err) {
+        console.error("Erro ao carregar o mapa:", err);
+      }
+    }
+
+    // Verifica se já existe usuário autenticado nesta aba
+    const existingSessionUser = sessionStorage.getItem(SESSION_USER_KEY);
+    if (existingSessionUser) {
+      enterApp(existingSessionUser);
+    }
+  </script>
+</body>
+</html>
+
